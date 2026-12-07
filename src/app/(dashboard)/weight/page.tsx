@@ -66,17 +66,14 @@ function daysAgoISO(n: number) {
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
+// Rolling last 7 days (6 days ago … today), oldest first
 function getWeekDates(): string[] {
-  const [y, m, d] = getTodayKST().split('-').map(Number)
-  const today = new Date(y, m - 1, d)
-  const dayOfWeek = today.getDay() // 0=Sun … 6=Sat
-  const monday = new Date(today)
-  monday.setDate(today.getDate() - ((dayOfWeek + 6) % 7))
-  return Array.from({ length: 7 }, (_, i) => {
-    const dt = new Date(monday)
-    dt.setDate(monday.getDate() + i)
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(dt)
-  })
+  return Array.from({ length: 7 }, (_, i) => daysAgoISO(6 - i))
+}
+
+function dayNameOf(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return DAY_NAMES[(new Date(y, m - 1, d).getDay() + 6) % 7]
 }
 
 // ─── StatBox ─────────────────────────────────────────────────────────────────
@@ -216,8 +213,8 @@ export default function WeightPage() {
     if (chartView === 'week') {
       const weekDates = getWeekDates()
       const recordMap = new Map(sortedAsc.map((r) => [r.date, r.weight]))
-      return weekDates.map((date, i) => ({
-        date: DAY_NAMES[i],
+      return weekDates.map((date) => ({
+        date: dayNameOf(date),
         weight: recordMap.get(date) ?? null,
       }))
     }
@@ -242,10 +239,10 @@ export default function WeightPage() {
   const latest = records[0] ?? null
   const currentWeight = latest?.weight ?? null
 
-  // First recorded weight of the current week (Monday start)
+  // First recorded weight within the last 7 days
   const weekStartingRecord = useMemo(() => {
-    const monday = getWeekDates()[0] // 'YYYY-MM-DD' of this Monday
-    const thisWeek = sortedAsc.filter((r) => r.date >= monday)
+    const start = getWeekDates()[0] // 'YYYY-MM-DD' of 6 days ago
+    const thisWeek = sortedAsc.filter((r) => r.date >= start)
     return thisWeek[0] ?? null
   }, [sortedAsc])
   const prevRecord = records.length >= 2 ? records[1] : null
